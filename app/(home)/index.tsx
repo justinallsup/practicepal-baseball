@@ -20,7 +20,9 @@ export default function Today() {
   const goals = useStore((s) => s.improvementGoals),
     sessions = useStore((s) => s.practiceSessions);
   const familyReward = useStore((s) => s.reward);
-  const wide = useWindowDimensions().width >= 850;
+  const { width } = useWindowDimensions();
+  const wide = width >= 850;
+  const dayWidth = wide ? 46 : Math.min(34, Math.max(23, Math.floor((width - 104) / 7)));
   const [practice, setPractice] = useState(false),
     [guided, setGuided] = useState(false);
   const dates = getWeekDates(),
@@ -129,7 +131,7 @@ export default function Today() {
         <Card
           style={{
             flex: 1,
-            minWidth: 250,
+            minWidth: Math.min(250, width - 36),
             backgroundColor: C.electric,
             borderColor: C.electric,
           }}
@@ -155,7 +157,7 @@ export default function Today() {
         <Card
           style={{
             flex: 1,
-            minWidth: 250,
+            minWidth: Math.min(250, width - 36),
             backgroundColor: "#FFDCCC",
             borderColor: "#F5C6AD",
           }}
@@ -208,7 +210,7 @@ export default function Today() {
               <View
                 accessibilityLabel={`${dayLabel(d)} ${weekDays.has(d) ? "practiced" : "not logged"}${d === today ? ", today" : ""}`}
                 style={{
-                  width: wide ? 46 : 34,
+                  width: dayWidth,
                   height: wide ? 46 : 38,
                   borderRadius: 12,
                   backgroundColor: weekDays.has(d)
@@ -249,3 +251,4 @@ export default function Today() {
     </Screen>
   );
 }
+

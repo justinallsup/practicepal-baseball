@@ -17,7 +17,9 @@ import {
   SectionTitle,
 } from "../../components/ClubVisuals";
 export default function Welcome() {
-  const wide = useWindowDimensions().width >= 800;
+  const { width } = useWindowDimensions();
+  const wide = width >= 800;
+  const compact = width < 380;
   return (
     <Screen>
       <View style={[S.between, { paddingBottom: 8 }]}>
@@ -38,10 +40,10 @@ export default function Welcome() {
           </View>
         </View>
       </View>
-      <PhotoPanel style={{ minHeight: wide ? 580 : 510 }}>
+      <PhotoPanel style={{ minHeight: wide ? 580 : compact ? 460 : 490 }}>
         <View
           style={{
-            padding: wide ? 48 : 26,
+            padding: wide ? 48 : compact ? 18 : 26,
             flex: 1,
             justifyContent: "space-between",
             gap: 28,
@@ -68,13 +70,13 @@ export default function Welcome() {
                 S.display,
                 {
                   color: C.white,
-                  fontSize: wide ? 90 : 52,
-                  lineHeight: wide ? 82 : 51,
+                  fontSize: wide ? 90 : compact ? 40 : 48,
+                  lineHeight: wide ? 82 : compact ? 42 : 49,
                 },
               ]}
             >
-              Great habits.{"\n"}Even better{"\n"}
-              <Text style={{ color: C.lime }}>rewards.</Text>
+              Better baseball.{"\n"}Better habits.{"\n"}
+              <Text style={{ color: C.lime }}>Real rewards.</Text>
             </Text>
             <Text
               style={[
@@ -87,8 +89,8 @@ export default function Welcome() {
                 },
               ]}
             >
-              Choose a reward they’re excited about. Turn real practice into
-              points, celebrate their effort, and keep the fun going.
+              Build a practice routine with guided baseball drills, a simple timer,
+              progress tracking, and rewards your family chooses.
             </Text>
           </View>
           <View style={{ gap: 14, maxWidth: 340 }}>
@@ -280,6 +282,11 @@ export default function Welcome() {
           </View>
         </PhotoPanel>
       </View>
+      <Card style={{ backgroundColor: C.pale }}>
+        <Text style={S.h2}>Ready for your first practice?</Text>
+        <Text style={S.body}>Choose a weekly goal and a reward together, then start with a short session.</Text>
+        <Button gold title="Create my free practice plan" onPress={() => router.push("/onboarding/add-child")} />
+      </Card>
       <View style={[S.between, { paddingTop: 6 }]}>
         <View style={[S.row, { gap: 8 }]}>
           <ShieldCheck size={17} color={C.green} />
@@ -296,3 +303,4 @@ export default function Welcome() {
     </Screen>
   );
 }
+
