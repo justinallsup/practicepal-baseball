@@ -1,0 +1,143 @@
+name: PracticePal native screenshot QA
+on:
+  push:
+    branches: ['release/app-store-simulator-screenshots']
+    paths: ['.github/workflows/ios-native-screenshot-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: practicepal-native-screenshot-qa
+  cancel-in-progress: true
+jobs:
+  capture:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Generate native project and pods
+        run: npx expo prebuild --platform ios --no-install && cd ios && pod install
+      - name: Add an isolated native UI test target
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ios/ReleaseUITests
+          cat > ios/ReleaseUITests/ReleaseUITests.swift <<'SWIFT'
+          import XCTest
+          final class ReleaseUITests: XCTestCase {
+            let app = XCUIApplication()
+            func shot(_ name: String) {
+              XCTAssertEqual(app.state, .runningForeground)
+              let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+              attachment.name = name
+              attachment.lifetime = .keepAlways
+              add(attachment)
+            }
+            func visibleButton(_ label: String) -> XCUIElement {
+              let el = app.buttons[label]
+              XCTAssertTrue(el.waitForExistence(timeout: 25), "Missing button: \(label)")
+              for _ in 0..<5 where !el.isHittable { app.swipeUp() }
+              XCTAssertTrue(el.isHittable, "Button not visible: \(label)")
+              return el
+            }
+            func testActualAppScreens() {
+              continueAfterFailure = false
+              app.launch()
+              let build = visibleButton("Build your player’s plan")
+              shot("01-welcome")
+              build.tap()
+              let nick = app.textFields["Player nickname"]
+              XCTAssertTrue(nick.waitForExistence(timeout: 20))
+              shot("02-parent-setup")
+              nick.tap()
+              nick.typeText("Demo Player")
+              if app.keyboards.firstMatch.exists { app.swipeUp() }
+              visibleButton("I’m the parent or guardian setting this up").tap()
+              visibleButton("Create my plan").tap()
+              let gate = app.textFields.matching(NSPredicate(format: "label BEGINSWITH %@", "What is ")).firstMatch
+              XCTAssertTrue(gate.waitForExistence(timeout: 30), "Unsubscribed home must lead to parent membership gate")
+              shot("03-parent-gate")
+              let digits = gate.label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+              XCTAssertEqual(digits.count, 2)
+              gate.tap()
+              gate.typeText(String(digits[0] * digits[1]))
+              if !app.buttons["Open parent space"].isHittable { app.swipeUp() }
+              visibleButton("Open parent space").tap()
+              XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "Practice with purpose")).firstMatch.waitForExistence(timeout: 30))
+              shot("04-membership-top")
+              app.swipeUp()
+              shot("05-membership-details")
+              XCTAssertTrue(app.buttons["Restore purchases"].exists)
+            }
+          }
+          SWIFT
+          ruby <<'RUBY'
+          require 'xcodeproj'
+          path = Dir['ios/*.xcodeproj'].first
+          abort 'Missing Xcode project' unless path
+          p = Xcodeproj::Project.open(path)
+          app = p.targets.find { |t| t.product_type == 'com.apple.product-type.application' }
+          abort 'Missing app target' unless app
+          ios_version = app.build_configurations.first.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] || '15.1'
+          t = p.new_target(:ui_test_bundle, 'ReleaseUITests', :ios, ios_version)
+          group = p.main_group.new_group('ReleaseUITests', 'ReleaseUITests')
+          t.source_build_phase.add_file_reference(group.new_file('ReleaseUITests.swift'))
+          t.add_dependency(app)
+          t.build_configurations.each do |c|
+            c.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.practicepal.baseball.releaseuitests'
+            c.build_settings['GENERATE_INFOPLIST_FILE'] = 'YES'
+            c.build_settings['SWIFT_VERSION'] = '5.0'
+            c.build_settings['TEST_TARGET_NAME'] = app.name
+            c.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
+          end
+          p.save
+          s = Xcodeproj::XCScheme.new
+          s.add_build_target(app)
+          s.add_test_target(t)
+          s.set_launch_target(app)
+          s.save_as(path, 'PracticePalReleaseQA', true)
+          RUBY
+      - name: Select and boot an iPhone simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available -j > /tmp/devices.json
+          device=$(python3 -c 'import json; d=json.load(open("/tmp/devices.json"))["devices"]; options=[x for group in d.values() for x in group if x.get("isAvailable")]; print(next((x["udid"] for n in ["iPhone 16 Pro","iPhone 17 Pro","iPhone 16","iPhone 15 Pro","iPhone 16 Pro Max"] for x in options if x["name"]==n), ""))')
+          test -n "$device"
+          xcrun simctl boot "$device" || true
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl status_bar "$device" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          echo "SIMULATOR_ID=$device" >> "$GITHUB_ENV"
+      - name: Run the actual app and capture real UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-qa
+          workspace="$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)"
+          test -n "$workspace"
+          xcodebuild -workspace "$workspace" -scheme PracticePalReleaseQA -configuration Release -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/PracticePalDerived" -resultBundlePath "$RUNNER_TEMP/PracticePalReleaseQA.xcresult" CODE_SIGNING_ALLOWED=NO test | tee native-qa/xcodebuild.log
+      - name: Export screenshots and result evidence
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p native-qa/attachments
+          result="$RUNNER_TEMP/PracticePalReleaseQA.xcresult"
+          if [ -d "$result" ]; then
+            xcrun xcresulttool export attachments --path "$result" --output-path native-qa/attachments || true
+          fi
+          find native-qa/attachments -type f -name '*.png' -exec sips -g pixelWidth -g pixelHeight {} \;
+          printf '%s\n' 'Native UI evidence only; not a real Apple sandbox purchase, eligibility, expiry or restoration test. Do not use error-state imagery as subscription review evidence.' > native-qa/LIMITATIONS.txt
+      - name: Upload screenshot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: practicepal-native-ui-evidence
+          path: native-qa
+          retention-days: 3
