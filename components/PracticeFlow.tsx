@@ -62,7 +62,11 @@ export default function PracticeFlow({
     const tick = () => {
       const seconds = elapsedForSession(active);
       setElapsed(seconds);
-      useStore.getState().updatePracticeElapsed(active.id, seconds);
+      // The persisted start/pause timestamps are the clock source. Keep the
+      // display local rather than serializing the entire family store every second.
+      if (seconds !== useStore.getState().getActivePracticeSession(active.childId)?.elapsedSeconds && (seconds % 15 === 0 || seconds >= active.durationMinutes * 60)) {
+        useStore.getState().updatePracticeElapsed(active.id, seconds);
+      }
     };
     tick();
     const id = setInterval(tick, 1000);
@@ -119,6 +123,10 @@ export default function PracticeFlow({
     const result = useStore.getState().logPractice(types);
     setSaved(result.alreadyLoggedToday ? 0 : 10);
   }
+  function close() {
+    if (active) useStore.getState().updatePracticeElapsed(active.id, elapsedForSession(active));
+    onClose();
+  }
   function goRewards() {
     onClose();
     router.push("/(home)/store");
@@ -148,7 +156,7 @@ export default function PracticeFlow({
     </Card>
   ) : null;
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose}>
+    <Modal visible animationType="slide" onRequestClose={close}>
       <SafeAreaView style={S.page}>
         <ScrollView
           contentContainerStyle={[
@@ -164,7 +172,7 @@ export default function PracticeFlow({
             <Button
               title={active ? "Save timer & close" : "Close"}
               secondary
-              onPress={onClose}
+              onPress={close}
             />
           </View>
           {saved !== null ? (
@@ -436,3 +444,4 @@ export default function PracticeFlow({
     </Modal>
   );
 }
+
