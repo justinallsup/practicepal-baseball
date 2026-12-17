@@ -17,6 +17,14 @@
       "ios": {
         "buildConfiguration": "Release"
       }
+    },
+    "simulator-screenshots": {
+      "distribution": "internal",
+      "environment": "production",
+      "ios": {
+        "simulator": true,
+        "buildConfiguration": "Release"
+      }
     }
   },
   "submit": {
