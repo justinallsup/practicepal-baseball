@@ -1,5 +1,6 @@
 import React from "react";
 import { Text } from "react-native";
+import { IOS_MEMBERSHIP_REQUIRED } from "../lib/ios-membership";
 import { router } from "expo-router";
 import { Screen, Heading, Card, Button, S } from "../components/ui";
 export default function Privacy() {
@@ -8,7 +9,7 @@ export default function Privacy() {
       <Heading
         eyebrow="PRIVACY & DATA"
         title="Your family’s records."
-        detail="Web release · Updated October 20, 2026"
+        detail={IOS_MEMBERSHIP_REQUIRED ? "iOS release · Updated December 17, 2026" : "Web release · Updated October 20, 2026"}
       />
       <Card>
         <Text style={S.h2}>A parent-led practice journal</Text>
@@ -66,11 +67,13 @@ export default function Privacy() {
         <Text style={S.body}>
           The web version does not send push notifications. Native reminders
           require device permission and can be disabled in Parent or device
-          settings. No real-money payments or paid subscriptions are enabled.
+          settings. {IOS_MEMBERSHIP_REQUIRED ? "Apple processes iOS subscription payments, trial eligibility and billing. PracticePal reads verified subscription status from Apple on the device; it does not collect payment card details. Apple handles cancellation, refunds and purchase restoration." : "No real-money payments or paid subscriptions are enabled on this platform."}
           Reward points have no cash value and rewards are arranged by families.
         </Text>
       </Card>
+      {IOS_MEMBERSHIP_REQUIRED && <Button title="Manage local records" secondary onPress={() => router.push("/family-data")} />}
       <Button title="Back to PracticePal" onPress={() => router.replace("/")} />
     </Screen>
   );
 }
+

@@ -18,5 +18,12 @@
         "buildConfiguration": "Release"
       }
     }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "appleTeamId": "MZBQT4J8X2"
+      }
+    }
   }
 }

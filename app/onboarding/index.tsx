@@ -1,5 +1,6 @@
 import React from "react";
 import { View, Text, useWindowDimensions } from "react-native";
+import { IOS_MEMBERSHIP_REQUIRED } from "../../lib/ios-membership";
 import { router } from "expo-router";
 import {
   Target,
@@ -100,7 +101,7 @@ export default function Welcome() {
               onPress={() => router.push("/onboarding/add-child")}
             />
             <Text style={[S.small, { color: "#D7DFD2", fontSize: 10 }]}>
-              Free to use · No account or card needed · Parent-led setup
+              {IOS_MEMBERSHIP_REQUIRED ? "Parent-led setup · Monthly membership required; eligible subscribers may try 7 days free" : "Free to use · No account or card needed · Parent-led setup"}
             </Text>
           </View>
         </View>
@@ -285,7 +286,7 @@ export default function Welcome() {
       <Card style={{ backgroundColor: C.pale }}>
         <Text style={S.h2}>Ready for your first practice?</Text>
         <Text style={S.body}>Choose a weekly goal and a reward together, then start with a short session.</Text>
-        <Button gold title="Create my free practice plan" onPress={() => router.push("/onboarding/add-child")} />
+        <Button gold title={IOS_MEMBERSHIP_REQUIRED ? "Create my practice plan" : "Create my free practice plan"} onPress={() => router.push("/onboarding/add-child")} />
       </Card>
       <View style={[S.between, { paddingTop: 6 }]}>
         <View style={[S.row, { gap: 8 }]}>
@@ -303,4 +304,5 @@ export default function Welcome() {
     </Screen>
   );
 }
+
 
