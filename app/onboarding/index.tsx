@@ -75,7 +75,7 @@ export default function Welcome() {
                 },
               ]}
             >
-              Better baseball.{"\n"}Better habits.{"\n"}
+              Great habits.{"\n"}Better baseball.{"\n"}
               <Text style={{ color: C.lime }}>Real rewards.</Text>
             </Text>
             <Text
