@@ -91,6 +91,10 @@ jobs:
           t.source_build_phase.add_file_reference(group.new_file('ReleaseUITests.swift'))
           t.add_dependency(app)
           t.build_configurations.each do |c|
+            # Explicit test product name avoids an empty -Runner.app/PlugIns/.xctest path.
+            c.build_settings['PRODUCT_NAME'] = 'ReleaseUITests'
+            c.build_settings['PRODUCT_MODULE_NAME'] = 'ReleaseUITests'
+            c.build_settings['WRAPPER_EXTENSION'] = 'xctest'
             c.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.practicepal.baseball.releaseuitests'
             c.build_settings['GENERATE_INFOPLIST_FILE'] = 'YES'
             c.build_settings['SWIFT_VERSION'] = '5.0'
