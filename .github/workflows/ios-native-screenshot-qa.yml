@@ -31,8 +31,10 @@ jobs:
           mkdir -p ios/ReleaseUITests
           cat > ios/ReleaseUITests/ReleaseUITests.swift <<'SWIFT'
           import XCTest
+          import StoreKitTest
           final class ReleaseUITests: XCTestCase {
             let app = XCUIApplication()
+            let productID = "com.practicepal.baseball.monthly"
             func shot(_ name: String) {
               XCTAssertEqual(app.state, .runningForeground)
               let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -40,44 +42,151 @@ jobs:
               attachment.lifetime = .keepAlways
               add(attachment)
             }
+            func scrollUp() {
+              let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.60))
+              let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+              start.press(forDuration: 0.05, thenDragTo: end)
+            }
             func visibleButton(_ label: String) -> XCUIElement {
               let el = app.buttons[label]
-              XCTAssertTrue(el.waitForExistence(timeout: 25), "Missing button: \(label)")
-              for _ in 0..<5 where !el.isHittable { app.swipeUp() }
+              XCTAssertTrue(el.waitForExistence(timeout: 30), "Missing button: \(label)")
+              for _ in 0..<8 where !el.isHittable { scrollUp() }
               XCTAssertTrue(el.isHittable, "Button not visible: \(label)")
               return el
             }
-            func testActualAppScreens() {
+            func text(_ label: String) -> XCUIElement {
+              app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", label)).firstMatch
+            }
+            func solveGate(capture: Bool = false) {
+              let gate = app.textFields.matching(NSPredicate(format: "label BEGINSWITH %@", "What is ")).firstMatch
+              XCTAssertTrue(gate.waitForExistence(timeout: 40), "Unsubscribed app must open parent membership gate")
+              if capture { shot("03-parent-gate") }
+              let digits = gate.label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+              XCTAssertEqual(digits.count, 2)
+              gate.tap()
+              gate.typeText(String(digits[0] * digits[1]))
+              if app.keyboards.firstMatch.exists {
+                let heading = text("A quick grown-up check")
+                if heading.isHittable { heading.tap() }
+              }
+              let open = visibleButton("Open parent space")
+              open.tap()
+              XCTAssertTrue(text("Practice with purpose.").waitForExistence(timeout: 30))
+            }
+            func testActualAppScreens() throws {
               continueAfterFailure = false
+              // Local Xcode StoreKit test only, using a generated config that mirrors Apple's configured product.
+              // This does not access a real Apple sandbox account or modify production billing.
+              let url = try XCTUnwrap(Bundle(for: ReleaseUITests.self).url(forResource: "PracticePalQA", withExtension: "storekit"))
+              let session = try SKTestSession(contentsOf: url)
+              session.resetToDefaultState()
+              session.clearTransactions()
+              session.disableDialogs = true
+              session.timeRate = .realTime
+              defer { session.clearTransactions() }
               app.launch()
               let build = visibleButton("Build your player’s plan")
               shot("01-welcome")
               build.tap()
               let nick = app.textFields["Player nickname"]
               XCTAssertTrue(nick.waitForExistence(timeout: 20))
-              shot("02-parent-setup")
-              nick.tap()
-              nick.typeText("Demo Player")
-              if app.keyboards.firstMatch.exists { app.swipeUp() }
+              // Confirm while there is no on-screen keyboard; on a small screen it may cover the control.
               visibleButton("I’m the parent or guardian setting this up").tap()
+              nick.tap()
+              nick.typeText("Ace\n")
+              if app.keyboards.firstMatch.exists {
+                let heading = text("Player nickname")
+                if heading.isHittable { heading.tap() }
+              }
+              XCTAssertFalse(app.keyboards.firstMatch.exists, "Onboarding keyboard should dismiss before continuing")
+              shot("02-parent-setup")
               visibleButton("Create my plan").tap()
-              let gate = app.textFields.matching(NSPredicate(format: "label BEGINSWITH %@", "What is ")).firstMatch
-              XCTAssertTrue(gate.waitForExistence(timeout: 30), "Unsubscribed home must lead to parent membership gate")
-              shot("03-parent-gate")
-              let digits = gate.label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
-              XCTAssertEqual(digits.count, 2)
-              gate.tap()
-              gate.typeText(String(digits[0] * digits[1]))
-              if !app.buttons["Open parent space"].isHittable { app.swipeUp() }
-              visibleButton("Open parent space").tap()
-              XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "Practice with purpose")).firstMatch.waitForExistence(timeout: 30))
+              solveGate(capture: true)
+              XCTAssertTrue(text("7 days free").waitForExistence(timeout: 45), "Fresh local StoreKit user should be eligible")
+              XCTAssertTrue(text("$4.99 / month").exists, "Display price must match configured local product")
               shot("04-membership-top")
-              app.swipeUp()
-              shot("05-membership-details")
+              let trial = visibleButton("Start my 7-day free trial")
+              shot("05-membership-price")
               XCTAssertTrue(app.buttons["Restore purchases"].exists)
+              trial.tap()
+              XCTAssertTrue(text("Let’s go,").waitForExistence(timeout: 60), "Verified StoreKit test purchase must unlock practice")
+              XCTAssertTrue(session.allTransactions().contains { $0.productIdentifier == productID })
+              shot("06-today")
+              visibleButton("All drills").tap()
+              XCTAssertTrue(text("What’s your game?").waitForExistence(timeout: 30))
+              shot("07-training")
+              // Expire the simulator-only transaction; cold start must relock practice. Intro offer must not repeat.
+              try session.expireSubscription(productIdentifier: productID)
+              app.terminate()
+              app.launch()
+              solveGate()
+              XCTAssertTrue(app.buttons["Subscribe monthly"].waitForExistence(timeout: 45))
+              XCTAssertFalse(app.buttons["Start my 7-day free trial"].exists)
+              visibleButton("Restore purchases").tap()
+              XCTAssertTrue(text("No active PracticePal subscription").waitForExistence(timeout: 30), "Expired subscription must not restore access")
+              shot("08-expired-not-restored")
             }
           }
           SWIFT
+          cat > ios/ReleaseUITests/PracticePalQA.storekit <<'JSON'
+          {
+            "identifier": "88E1C12B",
+            "nonRenewingSubscriptions": [],
+            "products": [],
+            "settings": {
+              "_failTransactionsEnabled": false,
+              "_locale": "en_US",
+              "_storefront": "USA",
+              "_storeKitErrors": []
+            },
+            "subscriptionGroups": [
+              {
+                "id": "ED0EA1B3",
+                "localizations": [
+                  {
+                    "description": "PracticePal Plus",
+                    "displayName": "PracticePal Plus",
+                    "locale": "en_US"
+                  }
+                ],
+                "name": "PracticePal Plus",
+                "subscriptions": [
+                  {
+                    "adHocOffers": [],
+                    "codeOffers": [],
+                    "displayPrice": "4.99",
+                    "familyShareable": false,
+                    "groupNumber": 1,
+                    "internalID": "AAE9B123",
+                    "introductoryOffer": {
+                      "displayPrice": "0",
+                      "internalID": "CB90D2FE",
+                      "numberOfPeriods": 1,
+                      "paymentMode": "free",
+                      "subscriptionPeriod": "P1W"
+                    },
+                    "localizations": [
+                      {
+                        "description": "Practice tools and family progress",
+                        "displayName": "PracticePal Plus Monthly",
+                        "locale": "en_US"
+                      }
+                    ],
+                    "productID": "com.practicepal.baseball.monthly",
+                    "recurringSubscriptionPeriod": "P1M",
+                    "referenceName": "PracticePal Plus Monthly",
+                    "subscriptionGroupID": "ED0EA1B3",
+                    "type": "RecurringSubscription"
+                  }
+                ]
+              }
+            ],
+            "version": {
+              "major": 3,
+              "minor": 0
+            }
+          }
+          JSON
           ruby <<'RUBY'
           require 'xcodeproj'
           path = Dir['ios/*.xcodeproj'].first
@@ -89,6 +198,9 @@ jobs:
           t = p.new_target(:ui_test_bundle, 'ReleaseUITests', :ios, ios_version)
           group = p.main_group.new_group('ReleaseUITests', 'ReleaseUITests')
           t.source_build_phase.add_file_reference(group.new_file('ReleaseUITests.swift'))
+          config = group.new_file('PracticePalQA.storekit')
+          t.resources_build_phase.add_file_reference(config)
+          app.resources_build_phase.add_file_reference(config)
           t.add_dependency(app)
           t.build_configurations.each do |c|
             # Explicit test product name avoids an empty -Runner.app/PlugIns/.xctest path.
@@ -113,7 +225,7 @@ jobs:
         run: |
           set -euo pipefail
           xcrun simctl list devices available -j > /tmp/devices.json
-          device=$(python3 -c 'import json; d=json.load(open("/tmp/devices.json"))["devices"]; options=[x for group in d.values() for x in group if x.get("isAvailable")]; print(next((x["udid"] for n in ["iPhone 16 Pro","iPhone 17 Pro","iPhone 16","iPhone 15 Pro","iPhone 16 Pro Max"] for x in options if x["name"]==n), ""))')
+          device=$(python3 -c 'import json; d=json.load(open("/tmp/devices.json"))["devices"]; options=[x for group in d.values() for x in group if x.get("isAvailable")]; print(next((x["udid"] for n in ["iPhone 16 Pro Max","iPhone 17 Pro Max","iPhone 16 Pro","iPhone 17 Pro","iPhone 16"] for x in options if x["name"]==n), ""))')
           test -n "$device"
           xcrun simctl boot "$device" || true
           xcrun simctl bootstatus "$device" -b
@@ -126,7 +238,7 @@ jobs:
           mkdir -p native-qa
           workspace="$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)"
           test -n "$workspace"
-          xcodebuild -workspace "$workspace" -scheme PracticePalReleaseQA -configuration Release -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/PracticePalDerived" -resultBundlePath "$RUNNER_TEMP/PracticePalReleaseQA.xcresult" CODE_SIGNING_ALLOWED=NO test | tee native-qa/xcodebuild.log
+          xcodebuild -workspace "$workspace" -scheme PracticePalReleaseQA -configuration Release -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/PracticePalDerived" -resultBundlePath "$RUNNER_TEMP/PracticePalReleaseQA.xcresult" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES test | tee native-qa/xcodebuild.log
       - name: Export screenshots and result evidence
         if: always()
         shell: bash
@@ -137,7 +249,7 @@ jobs:
             xcrun xcresulttool export attachments --path "$result" --output-path native-qa/attachments || true
           fi
           find native-qa/attachments -type f -name '*.png' -exec sips -g pixelWidth -g pixelHeight {} \;
-          printf '%s\n' 'Native UI evidence only; not a real Apple sandbox purchase, eligibility, expiry or restoration test. Do not use error-state imagery as subscription review evidence.' > native-qa/LIMITATIONS.txt
+          printf '%s\n' 'Native UI and local Xcode StoreKit test only; not an App Store server sandbox or TestFlight purchase. Do not use error-state imagery as subscription review evidence. The app target is generated only in this isolated simulator QA job.' > native-qa/LIMITATIONS.txt
       - name: Upload screenshot evidence
         if: always()
         uses: actions/upload-artifact@v4
