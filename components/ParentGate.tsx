@@ -18,6 +18,8 @@ export default function ParentGate({ children }: React.PropsWithChildren) {
         6 + Math.floor(Math.random() * 7),
         6 + Math.floor(Math.random() * 7),
       ]);
+      // Never carry an unlocked parent screen through a navigation blur.
+      return () => { setOpen(false); setAnswer(""); setError(false); };
     }, []),
   );
   if (open) return <>{children}</>;
