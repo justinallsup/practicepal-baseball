@@ -72,12 +72,12 @@ function MembershipContent() {
           <Card>
             <Text style={S.h2}>{offer ? offer.displayPrice + " / month" : "App Store pricing"}</Text>
             <Text style={S.body}>{offer?.weeklyTrialEligible ? "First 7 days free for eligible new subscribers, then " + offer.displayPrice + " per month." : offer ? offer.displayPrice + " per month. No permanent free tier in the iOS app." : "Loading price and trial eligibility directly from Apple."}</Text>
-            <Button gold title={loading ? "Checking App Store…" : offer?.weeklyTrialEligible ? "Start my 7-day free trial" : "Subscribe monthly"}
+            <Button gold title={busy ? "Waiting for Apple…" : loading ? "Checking App Store…" : offer?.weeklyTrialEligible ? "Start my 7-day free trial" : "Subscribe monthly"}
               disabled={!offer || loading || busy || status === "checking"} onPress={() => void action("buy")} />
             <Text style={S.small}>Payment is charged by Apple at confirmation or when an eligible trial ends. The monthly subscription automatically renews unless canceled at least 24 hours before the current period ends. Manage or cancel in Apple Account subscriptions.</Text>
             <Button secondary title="Restore purchases" disabled={busy} onPress={() => void action("restore")} />
-            {!offer && !loading ? <Button secondary title="Retry App Store connection" disabled={busy} onPress={() => { void refresh(); void loadOffer(); }} /> : null}
-            {status === "unavailable" && <Text style={S.small}>Subscription access cannot be verified in this build. Use a signed iOS build and retry.</Text>}
+            {(!offer || status === "unavailable") && !loading ? <Button secondary title="Retry App Store connection" disabled={busy} onPress={() => { void refresh(); void loadOffer(); }} /> : null}
+            {status === "unavailable" && <Text style={S.small}>Subscription access could not be verified. Check your App Store connection and retry.</Text>}
           </Card>
         </>}
         {message ? <Text role="status" style={S.body}>{message}</Text> : null}

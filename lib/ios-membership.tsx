@@ -18,6 +18,19 @@ function nativeStore(): StoreKit | null {
   try { return requireNativeModule<StoreKit>("PracticePalStoreKit"); } catch { return null; }
 }
 const store = nativeStore();
+// StoreKit can take a long time to answer on a fresh device, while offline, or
+// when the App Store is unavailable. Fail closed and show the retryable paywall
+// instead of leaving families on an indefinite membership loading screen.
+function withStoreDeadline<T>(promise: Promise<T>, timeoutMs = 12000): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("App Store request timed out.")), timeoutMs);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 type Membership = {
   status: MembershipStatus;
   refresh: () => Promise<boolean>;
@@ -36,7 +49,7 @@ export function MembershipProvider({ children }: React.PropsWithChildren) {
     const id = ++revision.current;
     if (!store) { if (mounted.current) setStatus("unavailable"); return false; }
     try {
-      const active = await store.getEntitlement();
+      const active = await withStoreDeadline(store.getEntitlement());
       if (mounted.current && id === revision.current) setStatus(active ? "active" : "locked");
       return active;
     } catch {
@@ -57,19 +70,29 @@ export function MembershipProvider({ children }: React.PropsWithChildren) {
   }, [refresh]);
   const product = useCallback(async () => {
     if (!store) throw new Error("App Store billing is unavailable in this build.");
-    return store.getProduct();
+    return withStoreDeadline(store.getProduct());
   }, []);
   const purchase = useCallback(async () => {
     if (!store) throw new Error("App Store billing is unavailable in this build.");
     const result = await store.purchase();
-    const entitled = await refresh();
-    return entitled ? "active" : result === "cancelled" ? "cancelled" : "pending";
+    if (result === "active") {
+      // Native code only returns active for Apple's verified, unexpired
+      // subscription. Invalidate an older refresh; don't wait for another lookup.
+      revision.current++;
+      if (mounted.current) setStatus("active");
+      return "active";
+    }
+    if (result === "cancelled") return "cancelled";
+    return (await refresh()) ? "active" : "pending";
   }, [refresh]);
   const restore = useCallback(async () => {
     if (!store) throw new Error("App Store billing is unavailable in this build.");
-    await store.restore();
-    return refresh();
-  }, [refresh]);
+    const active = await store.restore();
+    // Native restoration already checks the verified StoreKit entitlement.
+    revision.current++;
+    if (mounted.current) setStatus(active ? "active" : "locked");
+    return active;
+  }, []);
   return <Context.Provider value={{ status, refresh, product, purchase, restore }}>{children}</Context.Provider>;
 }
 
