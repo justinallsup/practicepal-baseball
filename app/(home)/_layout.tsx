@@ -8,8 +8,12 @@ import {
   ShieldCheck,
 } from "lucide-react-native";
 import { useStore } from "../../lib/store";
+import { ActivityIndicator, View } from "react-native";
+import { IOS_MEMBERSHIP_REQUIRED, useMembership } from "../../lib/ios-membership";
+import { membershipAccess } from "../../lib/membership-access";
 import { C, F } from "../../components/ui";
 export default function Layout() {
+  const { status } = useMembership();
   const complete = useStore((s) => s.onboardingComplete);
   const [ready, setReady] = useState(useStore.persist.hasHydrated());
   useEffect(() => {
@@ -19,6 +23,9 @@ export default function Layout() {
   }, []);
   if (!ready) return null;
   if (!complete) return <Redirect href="/onboarding" />;
+  const access = membershipAccess(IOS_MEMBERSHIP_REQUIRED, status);
+  if (access === "checking") return <View style={{ flex: 1, justifyContent: "center", backgroundColor: C.cream }}><ActivityIndicator accessibilityLabel="Checking membership" color={C.green} /></View>;
+  if (access === "paywall") return <Redirect href="/membership" />;
   return (
     <Tabs
       screenOptions={{
@@ -82,3 +89,4 @@ export default function Layout() {
     </Tabs>
   );
 }
+

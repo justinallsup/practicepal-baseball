@@ -18,5 +18,13 @@
         "buildConfiguration": "Release"
       }
     }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "appleTeamId": "MZBQT4J8X2",
+        "ascAppId": "6848803611"
+      }
+    }
   }
 }

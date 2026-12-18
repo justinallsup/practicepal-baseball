@@ -424,9 +424,7 @@ function Controls() {
           />
         )}
       </Card>
-      <Text style={S.small}>
-        PracticePal is currently free. No checkout or subscription is active.
-      </Text>
+      {Platform.OS === "ios" ? <Button secondary title="Manage membership" onPress={() => router.push("/membership")} /> : <Text style={S.small}>PracticePal is currently free. No checkout or subscription is active.</Text>}
     </Screen>
   );
 }
@@ -437,3 +435,4 @@ export default function Parent() {
     </ParentGate>
   );
 }
+

@@ -14,7 +14,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.practicepal.baseball",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "infoPlist": {
         "NSUserNotificationUsageDescription": "We'll remind you to log practice and keep your streak alive."
       }
@@ -36,6 +36,12 @@
         }
       ]
     ],
-    "scheme": "practicepal"
+    "scheme": "practicepal",
+    "owner": "justinallsup",
+    "extra": {
+      "eas": {
+        "projectId": "f27a35bf-6309-462c-b536-ba88b68a3589"
+      }
+    }
   }
 }
