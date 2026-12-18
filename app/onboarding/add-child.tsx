@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
+import { IOS_MEMBERSHIP_REQUIRED } from "../../lib/ios-membership";
 import { useStore, type Child } from "../../lib/store";
 import {
   Screen,
@@ -32,7 +33,9 @@ export default function Setup() {
       avatar: "⚾",
       goalPerWeek: days,
     });
-    router.replace("/(home)");
+    // Always show the parent membership decision after native setup, even if
+    // Apple already verified an existing subscription. Web remains unchanged.
+    router.replace(IOS_MEMBERSHIP_REQUIRED ? "/membership" : "/(home)");
   }
   return (
     <Screen>
