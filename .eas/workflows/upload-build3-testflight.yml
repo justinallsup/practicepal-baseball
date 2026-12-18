@@ -1,10 +1,11 @@
-name: Upload existing PracticePal build 3 to TestFlight only
+name: Upload existing PracticePal build 3 binary to App Store Connect only
 
+# Expo submit uploads iOS builds to ASC/TestFlight; App Review is a separate manual step.
+# No build job, no automatic trigger, no distribution group changes, no App Review job.
 jobs:
-  upload_build_3:
-    name: Upload existing build 3 (no Beta App Review)
-    type: testflight
+  upload_binary:
+    name: Upload existing signed build 3 only
+    type: submit
     params:
       build_id: 9eb4d7ba-77fc-4ee2-948c-583ab0e6c08e
       profile: production
-      submit_beta_review: false
