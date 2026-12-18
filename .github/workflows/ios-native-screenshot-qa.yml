@@ -75,14 +75,25 @@ jobs:
               let digits = gate.label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
               XCTAssertEqual(digits.count, 2)
               gate.tap()
-              gate.typeText(String(digits[0] * digits[1]))
+              // React Native's controlled numeric field can drop rapid consecutive
+              // simulator key events. Wait for each actual AX value before typing the next.
+              let answer = String(digits[0] * digits[1])
+              var typed = ""
+              for digit in answer {
+                typed.append(digit)
+                gate.typeText(String(digit))
+                let displayed = NSPredicate(format: "value == %@", typed)
+                let expectation = XCTNSPredicateExpectation(predicate: displayed, object: gate)
+                XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, "Parent gate did not accept the entered digit")
+              }
+              XCTAssertEqual(gate.value as? String, answer, "Parent gate input must contain the complete answer")
               if app.keyboards.firstMatch.exists {
                 let heading = text("A quick grown-up check")
                 if heading.isHittable { heading.tap() }
               }
               let open = visibleButton("Open parent space")
               open.tap()
-              XCTAssertTrue(text("Practice with purpose.").waitForExistence(timeout: 30))
+              XCTAssertTrue(text("Practice with purpose.").waitForExistence(timeout: 30), "Correct parent answer must open the membership paywall: \(app.debugDescription)")
             }
             func testActualAppScreens() throws {
               continueAfterFailure = false
