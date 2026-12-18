@@ -111,9 +111,35 @@ jobs:
               shot("05-membership-price")
               XCTAssertTrue(app.buttons["Restore purchases"].exists)
               trial.tap()
-              XCTAssertTrue(text("Let’s go,").waitForExistence(timeout: 60), "Verified StoreKit test purchase must unlock practice")
-              XCTAssertTrue(session.allTransactions().contains { $0.productIdentifier == productID })
+              let unlocked = text("Let’s go,").waitForExistence(timeout: 60)
+              let initialTransactions = session.allTransactions().filter { $0.productIdentifier == productID }
+              print("QA in-app purchase result: unlocked=\(unlocked), local transaction count=\(initialTransactions.count)")
+              if !unlocked || initialTransactions.isEmpty {
+                if app.state == .runningForeground { shot("06-in-app-purchase-failed") }
+                // A separate outside-app Xcode transaction can diagnose whether
+                // the StoreKit test daemon or app entitlement processing failed.
+                // It never turns a failed in-app purchase into a passing test.
+                if initialTransactions.isEmpty {
+                  do {
+                    try session.buyProduct(productIdentifier: productID)
+                    print("QA local external transaction count: \(session.allTransactions().filter { $0.productIdentifier == productID }.count)")
+                  } catch {
+                    print("QA local external transaction failed: \(error.localizedDescription)")
+                  }
+                }
+                app.terminate()
+                app.launch()
+                let restored = text("Let’s go,").waitForExistence(timeout: 40)
+                print("QA cold launch after local transaction: unlocked=\(restored)")
+                if restored { shot("diagnostic-local-entitlement-today") }
+                XCTFail("In-app purchase failed; outside-app diagnostic is not a substitute")
+                return
+              }
               shot("06-today")
+              app.terminate()
+              app.launch()
+              XCTAssertTrue(text("Let’s go,").waitForExistence(timeout: 40), "Verified subscription must persist across cold launch")
+              shot("06b-cold-launch-active")
               visibleButton("All drills").tap()
               XCTAssertTrue(text("What’s your game?").waitForExistence(timeout: 30))
               shot("07-training")
@@ -269,6 +295,9 @@ jobs:
           result="$RUNNER_TEMP/PracticePalReleaseQA.xcresult"
           if [ -d "$result" ]; then
             xcrun xcresulttool export attachments --path "$result" --output-path native-qa/attachments || true
+          fi
+          if [ -n "${SIMULATOR_ID:-}" ]; then
+            xcrun simctl spawn "$SIMULATOR_ID" log show --style compact --last 10m --info --predicate 'subsystem == "com.practicepal.baseball" AND category == "StoreKit"' > native-qa/storekit-diagnostic.log 2>&1 || true
           fi
           find native-qa/attachments -type f -name '*.png' -exec sips -g pixelWidth -g pixelHeight {} \;
           printf '%s\n' 'Native UI and local Xcode StoreKit test only; not an App Store server sandbox or TestFlight purchase. Do not use error-state imagery as subscription review evidence. The app target is generated only in this isolated simulator QA job.' > native-qa/LIMITATIONS.txt
