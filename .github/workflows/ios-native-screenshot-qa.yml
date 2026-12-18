@@ -22,6 +22,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Verify exact JavaScript and entitlement logic
+        run: npm run typecheck && npm test
       - name: Generate native project and pods
         run: npx expo prebuild --platform ios --no-install && cd ios && pod install
       - name: Add an isolated native UI test target
@@ -59,7 +61,7 @@ jobs:
             }
             func solveGate(capture: Bool = false) {
               let gate = app.textFields.matching(NSPredicate(format: "label BEGINSWITH %@", "What is ")).firstMatch
-              XCTAssertTrue(gate.waitForExistence(timeout: 40), "Unsubscribed app must open parent membership gate")
+              XCTAssertTrue(gate.waitForExistence(timeout: 40), "Unsubscribed app must open parent membership gate: \(app.debugDescription)")
               if capture { shot("03-parent-gate") }
               let digits = gate.label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
               XCTAssertEqual(digits.count, 2)
@@ -78,7 +80,7 @@ jobs:
               // Local Xcode StoreKit test only, using a generated config that mirrors Apple's configured product.
               // This does not access a real Apple sandbox account or modify production billing.
               let url = try XCTUnwrap(Bundle(for: ReleaseUITests.self).url(forResource: "PracticePalQA", withExtension: "storekit"))
-              let session = try SKTestSession(contentsOf: url)
+              let session = try SKTestSession(configurationFileNamed: url.deletingPathExtension().lastPathComponent)
               session.resetToDefaultState()
               session.clearTransactions()
               session.disableDialogs = true
@@ -189,6 +191,8 @@ jobs:
           JSON
           ruby <<'RUBY'
           require 'xcodeproj'
+          require 'json'
+          require 'rexml/document'
           path = Dir['ios/*.xcodeproj'].first
           abort 'Missing Xcode project' unless path
           p = Xcodeproj::Project.open(path)
@@ -219,13 +223,31 @@ jobs:
           s.add_test_target(t)
           s.set_launch_target(app)
           s.save_as(path, 'PracticePalReleaseQA', true)
+          # Explicit test-plan StoreKit linkage, so Apple's simulator daemon uses
+          # the local configuration for the app under test (not a live account).
+          plan = {
+            'configurations' => [{'id' => '819D5160-9E64-4565-BD6F-52B71A47A198', 'name' => 'Local StoreKit', 'options' => {}}],
+            'defaultOptions' => {'storeKitConfiguration' => 'ReleaseUITests/PracticePalQA.storekit'},
+            'testTargets' => [{'target' => {'containerPath' => "container:#{File.basename(path)}", 'identifier' => t.uuid, 'name' => t.name}}],
+            'version' => 1
+          }
+          File.write('ios/PracticePalReleaseQA.xctestplan', JSON.pretty_generate(plan))
+          scheme = File.join(path, 'xcshareddata', 'xcschemes', 'PracticePalReleaseQA.xcscheme')
+          xml = REXML::Document.new(File.read(scheme))
+          test = xml.root.elements['TestAction']
+          test.delete_element('Testables') if test.elements['Testables']
+          plans = test.add_element('TestPlans')
+          plans.add_element('TestPlanReference', {'reference' => 'container:PracticePalReleaseQA.xctestplan', 'default' => 'YES'})
+          launch = xml.root.elements['LaunchAction']
+          launch.add_element('StoreKitConfigurationFileReference', {'identifier' => '../../ReleaseUITests/PracticePalQA.storekit'})
+          File.open(scheme, 'w') { |file| xml.write(file, 2) }
           RUBY
       - name: Select and boot an iPhone simulator
         shell: bash
         run: |
           set -euo pipefail
           xcrun simctl list devices available -j > /tmp/devices.json
-          device=$(python3 -c 'import json; d=json.load(open("/tmp/devices.json"))["devices"]; options=[x for group in d.values() for x in group if x.get("isAvailable")]; print(next((x["udid"] for n in ["iPhone 16 Pro Max","iPhone 17 Pro Max","iPhone 16 Pro","iPhone 17 Pro","iPhone 16"] for x in options if x["name"]==n), ""))')
+          device=$(python3 -c 'import json; d=json.load(open("/tmp/devices.json"))["devices"]; options=[x for group in d.values() for x in group if x.get("isAvailable")]; print(next((x["udid"] for n in ["iPhone 16 Pro","iPhone 17 Pro","iPhone 16","iPhone 16 Pro Max","iPhone 17 Pro Max"] for x in options if x["name"]==n), ""))')
           test -n "$device"
           xcrun simctl boot "$device" || true
           xcrun simctl bootstatus "$device" -b
