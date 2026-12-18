@@ -1,9 +1,11 @@
 import ExpoModulesCore
 import Foundation
 import StoreKit
+import os
 
 public class PracticePalStoreKitModule: Module {
   private static let productId = "com.practicepal.baseball.monthly"
+  private static let logger = Logger(subsystem: "com.practicepal.baseball", category: "StoreKit")
   private var updates: Task<Void, Never>?
 
   public func definition() -> ModuleDefinition {
@@ -16,8 +18,9 @@ public class PracticePalStoreKitModule: Module {
           guard !Task.isCancelled else { return }
           if case .verified(let transaction) = result,
              transaction.productID == Self.productId {
-            await transaction.finish()
+            Self.logger.notice("Received verified StoreKit transaction update")
             self?.sendEvent("onEntitlementsChanged", [:])
+            await transaction.finish()
           }
         }
       }
@@ -28,7 +31,10 @@ public class PracticePalStoreKitModule: Module {
     }
 
     AsyncFunction("getEntitlement") { () async -> Bool in
-      await Self.hasEntitlement()
+      Self.logger.notice("Checking verified membership")
+      let active = await Self.hasEntitlement()
+      Self.logger.notice("Membership check completed: \(active)")
+      return active
     }
     AsyncFunction("getProduct") { () async throws -> [String: Any] in
       let product = try await Self.loadProduct()
@@ -42,11 +48,13 @@ public class PracticePalStoreKitModule: Module {
       return ["displayPrice": product.displayPrice, "weeklyTrialEligible": hasWeekTrial]
     }
     AsyncFunction("purchase") { () async throws -> String in
+      Self.logger.notice("Beginning membership purchase")
       let product = try await Self.loadProduct()
       // Apple's confirmation UI must run on the main actor.
       return try await Self.purchaseProduct(product)
     }
     AsyncFunction("restore") { () async throws -> Bool in
+      Self.logger.notice("Beginning purchase restoration")
       try await AppStore.sync()
       return await Self.hasEntitlement()
     }
@@ -61,8 +69,17 @@ public class PracticePalStoreKitModule: Module {
   }
 
   private static func hasEntitlement() async -> Bool {
-    // Only Apple's cryptographically verified, currently entitled subscription
-    // grants access. No locally persisted trial date or client override.
+    // This app has one auto-renewing subscription. A verified, non-revoked
+    // latest transaction with an unexpired term is sufficient for access.
+    // If the latest term has expired, check currentEntitlements for Apple
+    // billing grace period rather than treating expired history as active.
+    // No locally persisted trial date or client override.
+    guard let latest = await Transaction.latest(for: productId) else { return false }
+    guard case .verified(let transaction) = latest,
+          transaction.productID == productId,
+          transaction.productType == .autoRenewable,
+          transaction.revocationDate == nil, !transaction.isUpgraded else { return false }
+    if let expires = transaction.expirationDate, expires > Date() { return true }
     for await result in Transaction.currentEntitlements {
       if case .verified(let transaction) = result,
          transaction.productID == productId,
@@ -80,10 +97,19 @@ public class PracticePalStoreKitModule: Module {
     case .success(let verification):
       guard case .verified(let transaction) = verification,
             transaction.productID == productId else { throw BillingError.unverified }
-      await transaction.finish()
-      return await hasEntitlement() ? "active" : "pending"
-    case .pending: return "pending"
-    case .userCancelled: return "cancelled"
+      guard transaction.productType == .autoRenewable,
+            transaction.revocationDate == nil, !transaction.isUpgraded,
+            let expires = transaction.expirationDate, expires > Date() else {
+        return "pending"
+      }
+      // The purchase itself delivered a verified active subscription. Do not
+      // block delivery on a second entitlement lookup or transaction finish.
+      // The verified transaction remains in StoreKit history and updates.
+      Self.logger.notice("Purchase returned a verified active subscription")
+      Task { await transaction.finish() }
+      return "active"
+    case .pending: Self.logger.notice("StoreKit purchase pending"); return "pending"
+    case .userCancelled: Self.logger.notice("StoreKit purchase cancelled"); return "cancelled"
     @unknown default: throw BillingError.unavailable
     }
   }
