@@ -46,6 +46,16 @@ function MembershipContent() {
       setError("We couldn’t complete that App Store request. Try again or restore purchases.");
     } finally { setBusy(false); }
   }
+  async function verifyMembership() {
+    if (busy) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const verified = await refresh();
+      setMessage(verified ? "Apple confirmed an active subscription." : "No active Apple subscription could be verified. Access stays locked until verified.");
+      if (!verified) void loadOffer();
+    } catch { setError("Unable to verify Apple membership. Please retry."); }
+    finally { setBusy(false); }
+  }
   async function external(url: string) {
     try { await Linking.openURL(url); } catch { setError("This link could not be opened. Please try again."); }
   }
@@ -58,9 +68,12 @@ function MembershipContent() {
       <>
         {active ? <Card>
           <Text style={S.h2}>PracticePal Plus</Text>
-          <Text style={S.body}>Your Apple subscription is verified. Manage billing or cancel through Apple.</Text>
-          <Button gold title="Continue to PracticePal" onPress={() => router.replace("/(home)")} />
-          <Button secondary title="Manage Apple subscription" onPress={() => void external("https://apps.apple.com/account/subscriptions")} />
+          <Text style={S.body}>Your Apple subscription is verified. Your family has access; another purchase is not required. Manage billing or cancel through Apple.</Text>
+          <Button gold title="Continue to PracticePal" disabled={busy} onPress={() => router.replace("/(home)")} />
+          <Button secondary title="Manage Apple subscription" disabled={busy} onPress={() => void external("https://apps.apple.com/account/subscriptions")} />
+          <Button secondary title="Refresh membership status" disabled={busy} onPress={() => void verifyMembership()} />
+          <Button secondary title="Restore purchases" disabled={busy} onPress={() => void action("restore")} />
+          <Text style={S.small}>If Apple settings do not open, use iPhone Settings → Apple Account → Subscriptions.</Text>
         </Card> : <>
           <Card style={{ backgroundColor: C.navy, borderColor: C.navy }}>
             <Text style={[S.eyebrow, { color: C.lime }]}>PRACTICEPAL PLUS</Text>
