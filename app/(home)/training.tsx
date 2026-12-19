@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, useWindowDimensions } from "react-native";
+import { View, Text, useWindowDimensions, type ViewStyle } from "react-native";
 import { Timer, Target, Zap } from "lucide-react-native";
 import { useStore } from "../../lib/store";
 import { TRAINING_DRILLS, buildWeeklyPlan } from "../../lib/training-plan";
@@ -21,7 +21,12 @@ import DrillGuide from "../../components/DrillGuide";
 export default function Training() {
   const child = useStore((s) => s.child),
     goals = useStore((s) => s.improvementGoals);
-  const wide = useWindowDimensions().width >= 800;
+  const { width } = useWindowDimensions();
+  const wide = width >= 800;
+  // Native ScrollView has an unbounded vertical axis. Wrapped rows containing
+  // flex:1 cards/spacers can report a smaller height than their actual contents.
+  // On phones use a normal, intrinsic-height column instead of a flex grid.
+  const cardLayout: ViewStyle = wide ? S.grid : { gap: 18 };
   const [filter, setFilter] = useState("All"),
     [selected, setSelected] = useState<string[] | null>(null);
   const plan = buildWeeklyPlan(goals, child?.goalPerWeek ?? 3);
@@ -62,24 +67,24 @@ export default function Training() {
         <Text style={S.eyebrow}>A LITTLE OF BOTH</Text>
         <Text style={S.h2}>Try a combo</Text>
       </View>
-      <View style={S.grid}>
+      <View style={cardLayout}>
         {plan.map((drills, i) => (
           <Card
             key={i}
             style={{
-              flex: 1,
-              minWidth: 250,
+              ...(wide ? { flex: 1, minWidth: 250 } : { width: "100%" }),
               backgroundColor: REWARD_COLORS[i % 6],
               borderColor: REWARD_COLORS[i % 6],
               padding: 22,
             }}
           >
-            <View style={S.between}>
+            <View style={[S.between, { flexWrap: "nowrap" }]}>
               <Text
                 style={{
                   fontFamily: D,
-                  fontSize: 45,
-                  lineHeight: 48,
+                  fontSize: wide ? 45 : 32,
+                  ...(wide ? { lineHeight: 48 } : {}),
+                  flexShrink: 1,
                   color: C.navy,
                   fontWeight: "700",
                 }}
@@ -88,14 +93,14 @@ export default function Training() {
               </Text>
               <Zap size={26} color={C.navy} />
             </View>
-            <Text style={[S.h3, { lineHeight: 25 }]}>
+            <Text style={S.h3}>
               {drills.map((d) => d.title).join(" + ")}
             </Text>
             <Text style={[S.small, { color: C.navy }]}>
               {drills.reduce((n, d) => n + d.minutes, 0)} minutes suggested ·
               adjust to fit your day
             </Text>
-            <View style={{ flex: 1 }} />
+            {wide && <View style={{ flex: 1 }} />}
             <Button
               secondary
               title="Let’s do this combo"
@@ -122,16 +127,14 @@ export default function Training() {
           />
         ))}
       </View>
-      <View style={S.grid}>
+      <View style={cardLayout}>
         {TRAINING_DRILLS.filter(
           (d) => filter === "All" || d.skill === filter,
         ).map((d, i) => (
           <Card
             key={d.id}
             style={{
-              flexBasis: wide ? "30%" : "100%",
-              flexGrow: 1,
-              minWidth: 250,
+              ...(wide ? { flexBasis: "30%", flexGrow: 1, minWidth: 250 } : { width: "100%" }),
               padding: 22,
             }}
           >
@@ -153,7 +156,7 @@ export default function Training() {
             </View>
             <Text style={[S.h2, { fontSize: 23 }]}>{d.title}</Text>
             <Text style={S.small}>Grab: {d.equipment}</Text>
-            <View style={{ flex: 1 }} />
+            {wide && <View style={{ flex: 1 }} />}
             <Button
               title="Play this drill"
               accessibilityLabel={`Practice: ${d.title}`}
