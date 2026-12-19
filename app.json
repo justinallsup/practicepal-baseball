@@ -14,10 +14,11 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.practicepal.baseball",
-      "buildNumber": "3",
+      "buildNumber": "4",
       "infoPlist": {
         "NSUserNotificationUsageDescription": "We'll remind you to log practice and keep your streak alive."
-      }
+      },
+      "icon": "./assets/icon.png"
     },
     "android": {
       "adaptiveIcon": {
