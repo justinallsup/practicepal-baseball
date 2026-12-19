@@ -97,14 +97,34 @@ jobs:
             }
             func verifyVerticalOrder(_ first: XCUIElement, _ second: XCUIElement, _ label: String) {
               XCTAssertTrue(first.exists && second.exists, "Missing layout elements: \(label)")
-              // Scroll in short increments so adjacent objects can be inspected together.
-              for _ in 0..<24 {
-                if first.isHittable && second.isHittable { break }
-                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.70))
-                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.50))
-                start.press(forDuration: 0.05, thenDragTo: end)
+              // A one-way fast drag can overshoot the viewport shared by the two
+              // elements. Re-read native AX frames after every short drag and
+              // recenter in either direction instead of scrolling past the pair.
+              let screen = app.frame
+              let top = screen.minY + 65
+              let bottom = screen.maxY - 90
+              var visible = false
+              for _ in 0..<20 {
+                let a = first.frame, b = second.frame
+                print("QA locate \(label): \(a) then \(b)")
+                if !a.isEmpty && !b.isEmpty && a.minY >= top && b.maxY <= bottom && first.isHittable && second.isHittable {
+                  visible = true
+                  break
+                }
+                let center = (a.minY + b.maxY) / 2
+                let target = (top + bottom) / 2
+                let distance = center - target
+                let shift = min(0.12, max(0.045, abs(distance) / screen.height))
+                let direction: CGFloat = distance >= 0 ? 1 : -1
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.56 + direction * shift / 2))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.56 - direction * shift / 2))
+                start.press(forDuration: 0.15, thenDragTo: end)
               }
-              XCTAssertTrue(first.isHittable && second.isHittable, "Both layout elements must be visible: \(label)")
+              if !visible {
+                shot("layout-failure-\(label)")
+                print(app.debugDescription)
+              }
+              XCTAssertTrue(visible, "Both layout elements must be visible: \(label)")
               let a = first.frame, b = second.frame
               print("QA ordered \(label): \(a) then \(b)")
               XCTAssertGreaterThan(a.height, 0)
@@ -134,7 +154,8 @@ jobs:
               verifyVerticalOrder(detail, app.buttons["All"], "drill detail/filter")
               shot("07-combo-drill-transition")
               let firstDrill = app.buttons["Practice: Tee contact ladder"]
-              verifyVerticalOrder(app.buttons["All"], app.staticTexts["Tee contact ladder"], "filter to drill title")
+              verifyVerticalOrder(app.buttons["All"], app.buttons["Footwork"], "filter first to last row")
+              verifyVerticalOrder(app.buttons["Footwork"], app.staticTexts["Tee contact ladder"], "filter to drill title")
               verifyVerticalOrder(app.staticTexts["Tee contact ladder"], firstDrill, "drill title/CTA")
               shot("07-first-drill")
             }
