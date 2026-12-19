@@ -1,0 +1,11 @@
+name: Upload existing PracticePal build 4 binary to App Store Connect only
+
+# Expo submit uploads iOS builds to ASC/TestFlight; App Review is a separate manual step.
+# No build job, no automatic trigger, no distribution group changes, no App Review job.
+jobs:
+  upload_binary:
+    name: Upload existing signed build 4 only
+    type: submit
+    params:
+      build_id: 35718f60-dfc7-4374-b6dc-b92c10e5f566
+      profile: production
