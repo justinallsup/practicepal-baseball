@@ -154,9 +154,14 @@ jobs:
               verifyVerticalOrder(detail, app.buttons["All"], "drill detail/filter")
               shot("07-combo-drill-transition")
               let firstDrill = app.buttons["Practice: Tee contact ladder"]
+              // React Native exposes the visible title as nested identical AX
+              // StaticText nodes. Select the outer exact-label match, which
+              // corresponds to the displayed text, instead of requiring a
+              // unique snapshot for both identical nodes.
+              let drillTitle = app.staticTexts.matching(NSPredicate(format: "label == %@", "Tee contact ladder")).firstMatch
               verifyVerticalOrder(app.buttons["All"], app.buttons["Footwork"], "filter first to last row")
-              verifyVerticalOrder(app.buttons["Footwork"], app.staticTexts["Tee contact ladder"], "filter to drill title")
-              verifyVerticalOrder(app.staticTexts["Tee contact ladder"], firstDrill, "drill title/CTA")
+              verifyVerticalOrder(app.buttons["Footwork"], drillTitle, "filter to drill title")
+              verifyVerticalOrder(drillTitle, firstDrill, "drill title/CTA")
               shot("07-first-drill")
             }
             func testActualAppScreens() throws {
