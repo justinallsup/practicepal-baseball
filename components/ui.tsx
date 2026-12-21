@@ -149,6 +149,8 @@ export function Screen({ children }: React.PropsWithChildren) {
     <SafeAreaView style={S.page} edges={["top", "left", "right"]}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         contentContainerStyle={[
           S.content,
           small && { padding: 18, paddingBottom: 32, gap: 22 },

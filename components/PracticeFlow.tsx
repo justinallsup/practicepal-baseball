@@ -4,9 +4,10 @@ import {
   Text,
   Modal,
   ScrollView,
+  Platform,
   useWindowDimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Timer, Star } from "lucide-react-native";
 import { useStore, type PracticeType } from "../lib/store";
@@ -33,6 +34,17 @@ export default function PracticeFlow({
     logs = useStore((s) => s.logs);
   const goal = useRewardGoal(),
     small = useWindowDimensions().width < 600;
+  // A full-screen native Modal has a separate presentation surface. Capture
+  // the parent window insets before entering it; do not trust a zero modal inset.
+  const insets = useSafeAreaInsets();
+  const initial = initialWindowMetrics?.insets;
+  const ios = Platform.OS === "ios";
+  const modalInsets = {
+    paddingTop: ios ? (Math.max(insets.top, initial?.top ?? 0) || 64) : insets.top,
+    paddingBottom: ios ? (Math.max(insets.bottom, initial?.bottom ?? 0) || 8) : insets.bottom,
+    paddingLeft: insets.left,
+    paddingRight: insets.right,
+  };
   const active = sessions.find(
     (s) => s.childId === child?.id && s.state === "in_progress",
   );
@@ -156,9 +168,11 @@ export default function PracticeFlow({
     </Card>
   ) : null;
   return (
-    <Modal visible animationType="slide" onRequestClose={close}>
-      <SafeAreaView style={S.page}>
+    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={close}>
+      <View style={[S.page, modalInsets]}>
         <ScrollView
+          contentInsetAdjustmentBehavior="never"
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             S.content,
             { maxWidth: 720 },
@@ -166,7 +180,7 @@ export default function PracticeFlow({
           ]}
         >
           <View style={S.between}>
-            <Text style={S.eyebrow}>
+            <Text style={[S.eyebrow, { flexShrink: 1 }]}>
               {saved !== null ? "THE VICTORY LAP" : "LET’S GET AFTER IT"}
             </Text>
             <Button
@@ -440,7 +454,7 @@ export default function PracticeFlow({
             </>
           )}
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 }

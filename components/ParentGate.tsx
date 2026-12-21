@@ -1,7 +1,6 @@
 import React, { useState } from "react";
-import { View, Text } from "react-native";
+import { View, Text, Keyboard } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { ShieldCheck } from "lucide-react-native";
 import { Screen, Heading, Card, Field, Button, C, S } from "./ui";
 import { Medal } from "./ClubVisuals";
 export default function ParentGate({ children }: React.PropsWithChildren) {
@@ -22,6 +21,15 @@ export default function ParentGate({ children }: React.PropsWithChildren) {
       return () => { setOpen(false); setAnswer(""); setError(false); };
     }, []),
   );
+  function verifyAnswer() {
+    if (answer.trim() !== "" && Number(answer) === numbers[0] * numbers[1]) {
+      Keyboard.dismiss();
+      setError(false);
+      setOpen(true);
+    } else {
+      setError(true);
+    }
+  }
   if (open) return <>{children}</>;
   return (
     <Screen>
@@ -39,12 +47,10 @@ export default function ParentGate({ children }: React.PropsWithChildren) {
         <Field
           label={`What is ${numbers[0]} × ${numbers[1]}?`}
           value={answer}
-          onChangeText={setAnswer}
+          onChangeText={(value) => { setAnswer(value); setError(false); }}
           keyboardType="number-pad"
-          onSubmitEditing={() => {
-            if (Number(answer) === numbers[0] * numbers[1]) setOpen(true);
-            else setError(true);
-          }}
+          returnKeyType="done"
+          onSubmitEditing={verifyAnswer}
         />
         {error && (
           <Text style={S.error} role="alert">
@@ -53,10 +59,7 @@ export default function ParentGate({ children }: React.PropsWithChildren) {
         )}
         <Button
           title="Open parent space"
-          onPress={() => {
-            if (Number(answer) === numbers[0] * numbers[1]) setOpen(true);
-            else setError(true);
-          }}
+          onPress={verifyAnswer}
         />
         <Text style={S.small}>
           This check discourages accidental changes. It is not a password or
