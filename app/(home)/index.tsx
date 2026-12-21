@@ -3,12 +3,13 @@ import { View, Text, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { Check, Star, Trophy, Zap } from "lucide-react-native";
 import { useStore } from "../../lib/store";
-import { buildWeeklyPlan } from "../../lib/training-plan";
+import { personalizedWeek } from "../../lib/player-development";
+import { PhotoPanel } from "../../components/ClubVisuals";
+import { PlayerExperience } from "../../components/PlayerDevelopment";
 import { dayLabel, getToday, getWeekDates } from "../../lib/utils";
 import { Screen, Brand, Card, Button, C, D, S } from "../../components/ui";
 import {
   PointsPill,
-  RallyHero,
   RewardGoalCard,
 } from "../../components/RewardRally";
 import PracticeFlow from "../../components/PracticeFlow";
@@ -35,8 +36,10 @@ export default function Today() {
   const active = sessions.find(
     (s) => s.childId === child?.id && s.state === "in_progress",
   );
-  const plan = buildWeeklyPlan(goals, goal),
-    next = plan[weekDays.size % plan.length];
+  const plan = personalizedWeek(goals, goal, child?.trainingProfile, dates[0]),
+    scheduled = plan.find(p => dates[p.day] === today),
+    nextSchedule = scheduled ?? plan.find(p => dates[p.day] > today && !weekDays.has(dates[p.day])),
+    next = (child?.trainingProfile ? nextSchedule : plan[weekDays.size % Math.max(plan.length, 1)])?.drills ?? [];
   const rewards = () => router.push("/(home)/store");
   return (
     <Screen>
@@ -59,18 +62,9 @@ export default function Today() {
         </Text>
       </View>
       <View style={[S.grid, { alignItems: "stretch" }]}>
-        <RallyHero
-          title={
-            done ? "EFFORT IN.\nGOOD TIMES OUT." : "PLAY BALL.\nEARN THE FUN."
-          }
-          subtitle={
-            done ? "TODAY’S POINTS: COLLECTED" : "YOUR PRACTICE. YOUR PAYOFF."
-          }
-          style={{
-            flex: wide ? 1.65 : undefined,
-            width: wide ? undefined : "100%",
-          }}
-        >
+        <PhotoPanel strong style={{ flex: wide ? 1.65 : undefined, width: wide ? undefined : "100%", minHeight: 270, padding: 24, gap: 16, justifyContent: "flex-end" }}>
+          <Text style={[S.eyebrow, {color:C.electric}]}>{done ? "TODAY’S PRACTICE: COMPLETE" : "YOUR PRACTICE. YOUR PAYOFF."}</Text>
+          <Text style={[S.display, {color:C.white, fontSize:42,lineHeight:43}]}>{done ? "EFFORT IN.\nGOOD TIMES OUT." : "PLAY BALL.\nEARN THE FUN."}</Text>
           <Button
             gold
             title={
@@ -86,7 +80,7 @@ export default function Today() {
               ? "Your 10 daily points are in. Rest is a win, too."
               : "Show up. Play your way. Earn 10 points today."}
           </Text>
-        </RallyHero>
+        </PhotoPanel>
         <View
           style={{
             flex: wide ? 1 : undefined,
@@ -97,6 +91,7 @@ export default function Today() {
           <RewardGoalCard compact={!wide} onRewards={rewards} />
         </View>
       </View>
+      <PlayerExperience />
       {familyReward ? (
         <Card style={{ backgroundColor: "#FFF0D5", padding: 18 }}>
           <View style={[S.row, { flexWrap: "nowrap" }]}>
@@ -170,13 +165,13 @@ export default function Today() {
             MIX IT UP.
           </Text>
           <Text style={[S.body, { color: C.navy }]}>
-            {next.map((d) => d.title).join(" + ")}. Two drills, one good
-            session.
+            {next.length ? `${nextSchedule && !scheduled && child?.trainingProfile ? "Coming up: " : ""}${next.map((d) => d.title).join(" + ")}.` : "No more suggested practice days this week. Rest is a win, too."}
           </Text>
           <Button
             secondary
-            title="Try today’s combo"
+            title={child?.trainingProfile && !scheduled ? "View weekly plan" : "Try today’s combo"}
             onPress={() => {
+              if (child?.trainingProfile && !scheduled) { router.push("/(home)/training"); return; }
               setGuided(true);
               setPractice(true);
             }}

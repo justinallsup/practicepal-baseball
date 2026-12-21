@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { normalizeProfile, type TrainingProfile } from "./player-development";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { Platform } from "react-native";
 import { getToday, getWeekDates, dateFromString } from "./utils";
@@ -30,6 +31,7 @@ export interface Child {
   name: string;
   avatar: string; // emoji
   goalPerWeek: 3 | 4 | 5 | 7;
+  trainingProfile?: TrainingProfile;
 }
 
 export interface PracticeLog {
@@ -65,7 +67,7 @@ export interface AppState extends PracticeStoreState {
   benchmarks: Benchmark[];
   addBenchmark: (metric: Metric, value: number, note: string) => boolean;
   removeBenchmark: (id: string) => void;
-  updateChild: (updates: Partial<Pick<Child, "name" | "goalPerWeek">>) => void;
+  updateChild: (updates: Partial<Pick<Child, "name" | "goalPerWeek" | "trainingProfile">>) => void;
   // Onboarding
   onboardingComplete: boolean;
 
@@ -188,7 +190,7 @@ export const useStore = create<AppState>()(
         const goalPerWeek = [3, 4, 5, 7].includes(updates.goalPerWeek ?? 0)
           ? updates.goalPerWeek!
           : child.goalPerWeek;
-        set({ child: { ...child, name, goalPerWeek } });
+        set({ child: { ...child, name, goalPerWeek, ...(updates.trainingProfile ? { trainingProfile: normalizeProfile(updates.trainingProfile) } : {}) } });
       },
       onboardingComplete: false,
       practiceFrequency: null,

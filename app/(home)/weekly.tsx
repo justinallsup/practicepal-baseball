@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { Award, LockKeyhole } from "lucide-react-native";
 import Svg, { Polyline, Circle } from "react-native-svg";
 import { useStore } from "../../lib/store";
+import { PlayerExperience } from "../../components/PlayerDevelopment";
 import { achievements, METRICS, type Metric } from "../../lib/progress";
 import { getWeekDates, getToday } from "../../lib/utils";
 import {
@@ -74,6 +75,7 @@ export default function Progress() {
           </Text>
         </View>
       </View>
+      <PlayerExperience detailed />
       <Card>
         <View style={S.row}>
           <Stat value={days} label="Practice days" />

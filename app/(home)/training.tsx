@@ -2,7 +2,9 @@ import React, { useState } from "react";
 import { View, Text, useWindowDimensions, type ViewStyle } from "react-native";
 import { Timer, Target, Zap } from "lucide-react-native";
 import { useStore } from "../../lib/store";
-import { TRAINING_DRILLS, buildWeeklyPlan } from "../../lib/training-plan";
+import { TRAINING_DRILLS } from "../../lib/training-plan";
+import { personalizedWeek, WEEKDAYS } from "../../lib/player-development";
+import { getWeekDates } from "../../lib/utils";
 import {
   Screen,
   Heading,
@@ -29,7 +31,7 @@ export default function Training() {
   const cardLayout: ViewStyle = wide ? S.grid : { gap: 18 };
   const [filter, setFilter] = useState("All"),
     [selected, setSelected] = useState<string[] | null>(null);
-  const plan = buildWeeklyPlan(goals, child?.goalPerWeek ?? 3);
+  const plan = personalizedWeek(goals, child?.goalPerWeek ?? 3, child?.trainingProfile, getWeekDates()[0]);
   return (
     <Screen>
       <Heading
@@ -68,7 +70,8 @@ export default function Training() {
         <Text style={S.h2}>Try a combo</Text>
       </View>
       <View style={cardLayout}>
-        {plan.map((drills, i) => (
+        {!plan.length ? <Card><Text style={S.body}>No practice days scheduled this week. Enjoy the rest or update the training plan in Parent.</Text></Card> : null}
+        {plan.map(({drills, day}, i) => (
           <Card
             key={i}
             style={{
@@ -93,6 +96,7 @@ export default function Training() {
               </Text>
               <Zap size={26} color={C.navy} />
             </View>
+            {child?.trainingProfile ? <Text style={S.eyebrow}>{WEEKDAYS[day]} · YOUR PLAN</Text> : null}
             <Text style={S.h3}>
               {drills.map((d) => d.title).join(" + ")}
             </Text>
@@ -162,7 +166,7 @@ export default function Training() {
               accessibilityLabel={`Practice: ${d.title}`}
               onPress={() => setSelected([d.id])}
             />
-            <DrillGuide drill={d} compact />
+            {d.id === "ready-stance" ? <Text style={S.body}>{d.instructions} {d.safety}</Text> : <DrillGuide drill={d} compact />}
           </Card>
         ))}
       </View>

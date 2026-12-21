@@ -11,6 +11,7 @@ import {
   scheduleStreakReminder,
 } from "../../lib/notifications";
 import ParentGate from "../../components/ParentGate";
+import { TrainingProfileEditor } from "../../components/PlayerDevelopment";
 import {
   Screen,
   Heading,
@@ -167,6 +168,7 @@ function Controls() {
           points.
         </Text>
       </View>
+      <TrainingProfileEditor />
       <Card>
         <Text style={S.h2}>Reward approvals</Text>
         {state.redemptionRequests.filter((r) => r.status === "pending")

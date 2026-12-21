@@ -14,6 +14,7 @@ import { useStore, type PracticeType } from "../lib/store";
 import type { PracticeDuration } from "../lib/practice-types";
 import { elapsedForSession } from "../lib/session-clock";
 import { TRAINING_DRILLS } from "../lib/training-plan";
+import { drillSegment } from "../lib/player-development";
 import { getToday } from "../lib/utils";
 import { useRewardGoal } from "../lib/reward-goal";
 import { C, S, D, Card, Button, Chip, Heading } from "./ui";
@@ -91,6 +92,7 @@ export default function PracticeFlow({
     0,
     (active?.durationMinutes ?? duration) * 60 - elapsed,
   );
+  const segment = active ? drillSegment(drills, active.durationMinutes * 60, elapsed) : null;
   function start() {
     if (child)
       useStore
@@ -303,6 +305,14 @@ export default function PracticeFlow({
                       : "Make some moves."
                 }
               />
+              {segment ? <Card>
+                <Text style={S.eyebrow}>DRILL {segment.index + 1} OF {drills.length}</Text>
+                <Text style={S.h2}>{segment.drill.title}</Text>
+                <Text style={S.body}>{segment.drill.instructions}</Text>
+                <Text style={S.small}>{segment.drill.safety}</Text>
+                <Text style={S.h3}>{Math.floor(segment.secondsLeft / 60)}:{String(segment.secondsLeft % 60).padStart(2, "0")} remaining in suggested drill</Text>
+                {segment.next ? <Text style={S.small}>Next: {segment.next.title}</Text> : <Text style={S.small}>Finish at your own pace.</Text>}
+              </Card> : null}
               <View style={[S.hero, { alignItems: "center", gap: 12 }]}>
                 <Text style={[S.eyebrow, { color: C.electric }]}>
                   {doneToday
