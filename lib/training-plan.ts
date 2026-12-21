@@ -73,6 +73,12 @@ export const TRAINING_DRILLS: TrainingDrill[] = [
       "Walk the pattern first, then complete 4 controlled cone-shuffle rounds with rest between rounds.",
     safety: "Use a flat, clear surface and stop if uncomfortable.",
   },
+  {
+    id: "ready-stance", title: "Ready stance and balance", skill: "Speed", minutes: 5,
+    equipment: "Clear, flat space; no gear needed",
+    instructions: "Try a comfortable ready position, then take a few slow, controlled side steps. Reset and rest whenever you need.",
+    safety: "Keep the area clear and stop if uncomfortable. No jumping or throwing is needed.",
+  },
 ];
 
 export function buildWeeklyPlan(
@@ -87,8 +93,8 @@ export function buildWeeklyPlan(
       : /foot|speed/.test(normalized)
         ? "Speed"
         : "Hitting";
-  const first = TRAINING_DRILLS.filter((d) => d.skill === priority);
-  const others = TRAINING_DRILLS.filter((d) => d.skill !== priority);
+  const first = TRAINING_DRILLS.filter((d) => d.skill === priority && d.id !== "ready-stance");
+  const others = TRAINING_DRILLS.filter((d) => d.skill !== priority && d.id !== "ready-stance");
   const sequence = [...first, ...others];
   return Array.from(
     {
